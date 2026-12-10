@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Minihra – Čas se ztratit</title>
+  <link rel="stylesheet" href="style.css" />
+  <!-- Knihovna pro čtení QR kódů kamerou telefonu -->
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+</head>
+<body>
+  <div id="app">
+
+    <!-- HLAVIČKA S TVŮRCEM -->
+    <header class="brand-header">
+      <span class="brand-game">Minihra</span>
+      <span class="brand-creator">Tvůrce: <strong>Čas se ztratit</strong></span>
+    </header>
+
+    <!-- 1. VSTUPNÍ BRÁNA -->
+    <section id="screen-landing" class="screen active">
+      <div class="card hero-card">
+        <h1>Minihra</h1>
+        <p class="subtitle">Stanoviště, QR kódy a taktické duely</p>
+
+        <div class="divider">Připojit se ke hře</div>
+        <div class="form-group">
+          <label for="join-code">Kód místnosti</label>
+          <input type="text" id="join-code" placeholder="např. ZIMA24" maxlength="8" autocomplete="off" />
+        </div>
+        <div class="form-group">
+          <label for="join-name">Tvá přezdívka</label>
+          <input type="text" id="join-name" placeholder="Zadej jméno" maxlength="16" autocomplete="off" />
+        </div>
+        <button id="btn-join-room" class="btn btn-primary">Připojit se ke hře</button>
+
+        <div class="divider">nebo</div>
+        <button id="btn-goto-create" class="btn btn-secondary">Vytvořit novou hru</button>
+        <p id="landing-error" class="error-msg"></p>
+      </div>
+    </section>
+
+    <!-- 2. ZALOŽENÍ MÍSTNOSTI -->
+    <section id="screen-create" class="screen">
+      <div class="card">
+        <h2>Založení místnosti</h2>
+        <div class="form-group">
+          <label for="create-name">Tvá přezdívka (zakladatel)</label>
+          <input type="text" id="create-name" placeholder="Zadej své jméno" maxlength="16" autocomplete="off" />
+        </div>
+
+        <div class="form-group">
+          <label>Počet hráčů</label>
+          <div class="stepper">
+            <button type="button" id="btn-players-minus" class="btn-step">−</button>
+            <span id="create-players-count">20</span>
+            <button type="button" id="btn-players-plus" class="btn-step">+</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="create-duration">Celkový časový limit hry</label>
+          <select id="create-duration">
+            <option value="30">30 minut</option>
+            <option value="45" selected>45 minut</option>
+            <option value="60">60 minut</option>
+            <option value="0">Bez časového limitu</option>
+          </select>
+        </div>
+
+        <button id="btn-create-room" class="btn btn-primary">Vytvořit místnost</button>
+        <button id="btn-back-landing" class="btn btn-ghost">Zpět</button>
+        <p id="create-error" class="error-msg"></p>
+      </div>
+    </section>
+
+    <!-- 3. PŘEDHERNÍ ČEKÁRNA -->
+    <section id="screen-lobby-wait" class="screen">
+      <div class="card">
+        <p class="muted">Kód místnosti pro ostatní hráče:</p>
+        <div id="wait-room-code" class="room-code-box">----</div>
+        <div class="occupancy-badge">
+          Připojeno: <strong id="wait-count">0 / 0</strong> hráčů
+        </div>
+
+        <ul id="wait-players-list" class="player-list"></ul>
+
+        <div id="founder-wait-controls" class="founder-box hidden">
+          <p class="small-note">Jako zakladatel můžeš odebrat duplicitní jméno nebo hru spustit dříve.</p>
+          <button id="btn-force-start" class="btn btn-primary">Jsme všichni – spustit hned</button>
+        </div>
+        <button id="btn-leave-wait" class="btn btn-ghost">Opustit čekárnu</button>
+      </div>
+    </section>
+
+    <!-- 4. HLAVNÍ OBRAZOVKA (HUB & DUELOVÉ LOBBY) -->
+    <section id="screen-hub" class="screen">
+      <header class="top-bar">
+        <div>
+          <div id="hub-player-name" class="player-title">Hráč</div>
+          <div class="sub-meta">Místnost: <span id="hub-room-code">----</span> • <span id="hub-game-timer">Bez limitu</span></div>
+        </div>
+        <button id="btn-open-leaderboard" class="score-pill">
+          <span id="hub-player-points">0</span> b. 🏆
+        </button>
+      </header>
+
+      <!-- Sekce Stanoviště -->
+      <div class="card">
+        <div class="section-header">
+          <h3>Stanoviště (S1–S4)</h3>
+          <span id="hub-stations-progress" class="badge">0/4</span>
+        </div>
+        <div id="stations-grid" class="stations-grid"></div>
+        <button id="btn-open-scanner" class="btn btn-primary">📷 Naskenovat QR stanoviště</button>
+      </div>
+
+      <!-- Sekce Duelové lobby -->
+      <div class="card">
+        <div class="section-header">
+          <h3>Duelové lobby</h3>
+          <div class="duel-slots">
+            <span id="slot-sent-badge" class="badge">Odeslaná: 0/1</span>
+            <span id="slot-recv-badge" class="badge">Přijatá: 0/1</span>
+          </div>
+        </div>
+
+        <button type="button" id="btn-toggle-duel-rules" class="btn btn-secondary">📖 Pravidla duelů</button>
+        <div id="duel-rules-box" class="image-box hidden"></div>
+
+        <div id="duel-status-banner" class="info-banner hidden"></div>
+        <div id="duel-opponents-list" class="opponents-list"></div>
+      </div>
+
+      <!-- Ovládání pro zakladatele -->
+      <div id="founder-hub-controls" class="card founder-box hidden">
+        <button id="btn-founder-end-game" class="btn btn-danger">Ukončit hru a vyhlásit výsledky</button>
+      </div>
+    </section>
+
+    <!-- 5. ŽIVÝ ŽEBŘÍČEK -->
+    <section id="screen-leaderboard" class="screen">
+      <div class="card">
+        <h2>🏆 Aktuální pořadí</h2>
+        <div class="table-wrap">
+          <table class="leaderboard-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Hráč</th>
+                <th>Postup</th>
+                <th>Body</th>
+              </tr>
+            </thead>
+            <tbody id="leaderboard-body"></tbody>
+          </table>
+        </div>
+        <button id="btn-close-leaderboard" class="btn btn-primary">Zpět do lobby</button>
+      </div>
+    </section>
+
+    <!-- 6. PRŮBĚH STANOVIŠTĚ (6A, 6B, 6C) -->
+    <section id="screen-station" class="screen">
+      <!-- 6A: Pravidla stanoviště -->
+      <div id="station-step-intro" class="card">
+        <h2 id="station-intro-title">Stanoviště</h2>
+        <div id="station-intro-img-wrap" class="image-box"></div>
+        <button id="btn-start-station-questions" class="btn btn-primary">Začít úkol</button>
+        <button id="btn-cancel-station-intro" class="btn btn-ghost">Zpět do lobby</button>
+      </div>
+
+      <!-- 6B: Otázka -->
+      <div id="station-step-question" class="card hidden">
+        <div class="question-top">
+          <span id="station-q-counter" class="badge">Otázka 1 / 5</span>
+          <span id="station-q-timer" class="timer-pill">01:30</span>
+        </div>
+        <div id="station-q-img-wrap" class="image-box"></div>
+
+        <!-- Nápověda (zobrazí se jen u otázek, které ji mají v data.js) -->
+        <div id="station-hint-wrap" class="hint-wrap hidden">
+          <button type="button" id="btn-show-hint" class="btn btn-secondary">💡 Zobrazit nápovědu (−3 body)</button>
+          <div id="station-hint-text" class="hint-box hidden"></div>
+        </div>
+
+        <div id="station-q-controls" class="answer-controls"></div>
+        <button id="btn-submit-question" class="btn btn-primary">Potvrdit odpověď</button>
+      </div>
+
+      <!-- 6C: Výsledek stanoviště -->
+      <div id="station-step-summary" class="card hidden">
+        <h2 id="station-summary-title">Stanoviště dokončeno!</h2>
+        <p class="big-points">+<span id="station-earned-points">0</span> bodů</p>
+        <ul id="station-summary-list" class="summary-list"></ul>
+        <button id="btn-finish-station" class="btn btn-primary">Zpět na hlavní obrazovku</button>
+      </div>
+    </section>
+
+    <!-- 7. DUELOVÁ ARÉNA (7A, 7B, 7C) -->
+    <section id="screen-duel" class="screen">
+      <!-- 7A: Tajná sázka -->
+      <div id="duel-step-bet" class="card">
+        <h2>⚔️ Duelová aréna</h2>
+        <p>Soupeř: <strong id="duel-opponent-name">---</strong></p>
+        <p>Tvé aktuální konto: <strong id="duel-my-points">0</strong> b.</p>
+
+        <div id="duel-bet-form">
+          <div class="form-group">
+            <label for="duel-bet-input">Tvá tajná sázka (<span id="duel-bet-range">min. 2 b.</span>):</label>
+            <input type="number" id="duel-bet-input" min="2" value="2" />
+          </div>
+          <button id="btn-confirm-bet" class="btn btn-primary">Vsadit</button>
+        </div>
+
+        <div id="duel-bet-waiting" class="waiting-box hidden">
+          <p>Sázka potvrzena! Čeká se, až vsadí soupeř...</p>
+        </div>
+      </div>
+
+      <!-- 7B: Odhadová otázka -->
+      <div id="duel-step-guess" class="card hidden">
+        <div class="question-top">
+          <span class="badge">Souboj v odhadu</span>
+          <span id="duel-guess-timer" class="timer-pill">00:30</span>
+        </div>
+        <div id="duel-q-img-wrap" class="image-box"></div>
+        <div id="duel-guess-form">
+          <div class="form-group">
+            <label for="duel-guess-input">Tvůj číselný odhad:</label>
+            <input type="number" id="duel-guess-input" placeholder="Zadej číslo" step="any" />
+          </div>
+          <button id="btn-submit-guess" class="btn btn-primary">Odeslat tip</button>
+        </div>
+        <div id="duel-guess-waiting" class="waiting-box hidden">
+          <p>Tip odeslán! Čeká se na soupeře...</p>
+        </div>
+      </div>
+
+      <!-- 7C: Vyhodnocení duelu -->
+      <div id="duel-step-result" class="card hidden">
+        <h2 id="duel-result-headline">Výsledek duelu</h2>
+        <div class="result-exact">Správná odpověď: <strong id="duel-exact-answer">0</strong></div>
+        <div id="duel-result-details" class="result-box"></div>
+        <button id="btn-finish-duel" class="btn btn-primary">Zpět do lobby</button>
+      </div>
+    </section>
+
+    <!-- 8. VYHLÁŠENÍ VÍTĚZŮ -->
+    <section id="screen-podium" class="screen">
+      <div class="card">
+        <h1>🎉 Konec hry!</h1>
+        <p class="subtitle">Finální výsledky – Minihra</p>
+        <div id="podium-top3" class="podium-grid"></div>
+        <div class="table-wrap">
+          <table class="leaderboard-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Hráč</th>
+                <th>Stanoviště</th>
+                <th>Body</th>
+              </tr>
+            </thead>
+            <tbody id="final-leaderboard-body"></tbody>
+          </table>
+        </div>
+        <button id="btn-exit-finished-room" class="btn btn-secondary">Opustit místnost</button>
+      </div>
+    </section>
+
+    <!-- ZÁPATÍ -->
+    <footer class="app-footer">
+      Při vytváření webové hry byla použita generativní AI.
+    </footer>
+
+    <!-- MODÁLNÍ OKNO: PŘÍCHOZÍ VÝZVA K DUELU -->
+    <div id="modal-incoming-duel" class="modal hidden">
+      <div class="modal-card">
+        <h3>⚔️ Výzva k duelu!</h3>
+        <p><strong id="incoming-challenger-name">Hráč</strong> tě vyzývá na odhadový duel!</p>
+        <p class="timer-text">Zbývá <strong id="incoming-accept-timer">45</strong> s na přijetí</p>
+        <button id="btn-accept-duel" class="btn btn-primary">Přijmout duel</button>
+      </div>
+    </div>
+
+    <!-- MODÁLNÍ OKNO: QR SKENER STANOVIŠTĚ -->
+    <div id="modal-scanner" class="modal hidden">
+      <div class="modal-card">
+        <h3>Naskenuj QR kód stanoviště</h3>
+        <div id="qr-reader" class="qr-reader-box"></div>
+        <div class="divider">nebo zadej kód ručně</div>
+        <div class="inline-form">
+          <input type="text" id="manual-station-code" placeholder="S1, S2, S3 nebo S4" maxlength="4" />
+          <button id="btn-manual-station" class="btn btn-secondary">Otevřít</button>
+        </div>
+        <button id="btn-close-scanner" class="btn btn-ghost">Zavřít</button>
+      </div>
+    </div>
+
+  </div>
+
+  <script src="data.js"></script>
+  <script type="module" src="firebase-config.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

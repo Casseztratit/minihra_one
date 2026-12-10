@@ -1,0 +1,583 @@
+:root {
+  --bg: #0f172a;
+  --card: #1e293b;
+  --card-light: #334155;
+  --primary: #10b981;
+  --primary-dark: #059669;
+  --danger: #ef4444;
+  --accent: #f59e0b;
+  --text: #f8fafc;
+  --muted: #94a3b8;
+  --border: #334155;
+}
+
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  padding: 12px;
+}
+
+
+#app {
+  width: 100%;
+  max-width: 480px;
+  min-height: calc(100vh - 24px);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+
+.screen {
+  display: none;
+  flex-direction: column;
+  gap: 14px;
+}
+
+
+.screen.active {
+  display: flex;
+}
+
+
+.hidden {
+  display: none !important;
+}
+
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+
+h1 { font-size: 1.6rem; text-align: center; }
+h2 { font-size: 1.3rem; }
+h3 { font-size: 1.05rem; }
+
+
+.subtitle {
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+
+label {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+
+input, select {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 12px;
+  border-radius: 10px;
+  font-size: 1rem;
+  width: 100%;
+}
+
+
+input:focus, select:focus {
+  outline: 2px solid var(--primary);
+  border-color: transparent;
+}
+
+
+.btn {
+  border: none;
+  border-radius: 10px;
+  padding: 13px 16px;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  width: 100%;
+  transition: transform 0.1s, opacity 0.2s;
+}
+
+
+.btn:active { transform: scale(0.98); }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+
+.btn-primary { background: var(--primary); color: #042f2e; }
+.btn-secondary { background: var(--card-light); color: var(--text); }
+.btn-danger { background: var(--danger); color: white; }
+.btn-ghost { background: transparent; color: var(--muted); padding: 8px; }
+
+
+.divider {
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin: 4px 0;
+}
+
+
+.error-msg {
+  color: var(--danger);
+  font-size: 0.9rem;
+  text-align: center;
+  min-height: 1.2em;
+}
+
+
+/* Stepper */
+.stepper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 6px 14px;
+}
+
+
+.btn-step {
+  background: var(--card-light);
+  color: var(--text);
+  border: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  font-size: 1.3rem;
+  cursor: pointer;
+}
+
+
+#create-players-count {
+  font-size: 1.3rem;
+  font-weight: 700;
+}
+
+
+/* Čekárna */
+.room-code-box {
+  background: var(--bg);
+  border: 2px dashed var(--accent);
+  color: var(--accent);
+  font-size: 2rem;
+  font-weight: 800;
+  letter-spacing: 0.15em;
+  text-align: center;
+  padding: 12px;
+  border-radius: 12px;
+}
+
+
+.occupancy-badge {
+  text-align: center;
+  font-size: 0.95rem;
+}
+
+
+.player-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+
+.player-list li {
+  background: var(--bg);
+  padding: 9px 12px;
+  border-radius: 8px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+
+.kick-btn {
+  background: var(--danger);
+  color: white;
+  border: none;
+  border-radius: 6px;
+  width: 26px;
+  height: 26px;
+  cursor: pointer;
+  font-weight: bold;
+}
+
+
+/* Horní lišta v lobby */
+.top-bar {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 12px 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+
+.player-title { font-weight: 700; font-size: 1.1rem; }
+.sub-meta { font-size: 0.8rem; color: var(--muted); }
+
+
+.score-pill {
+  background: var(--accent);
+  color: #1e1b04;
+  border: none;
+  border-radius: 999px;
+  padding: 8px 14px;
+  font-weight: 800;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+
+.section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+
+.badge {
+  background: var(--bg);
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+
+/* Karty stanovišť */
+.stations-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+
+.station-card {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px;
+}
+
+
+.station-card.done {
+  border-color: var(--primary);
+  background: rgba(16, 185, 129, 0.08);
+}
+
+
+.station-card .st-title { font-weight: 700; font-size: 0.95rem; }
+.station-card .st-sub { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
+.station-card .st-status { font-size: 0.82rem; margin-top: 6px; font-weight: 600; }
+
+
+/* Duelové lobby */
+.duel-slots { display: flex; gap: 6px; }
+
+
+.info-banner {
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid var(--accent);
+  color: #fde68a;
+  padding: 10px;
+  border-radius: 10px;
+  font-size: 0.88rem;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+
+.opponents-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+
+.opponent-row {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+
+.opp-info { display: flex; flex-direction: column; gap: 2px; }
+.opp-name { font-weight: 600; }
+.opp-meta { font-size: 0.78rem; color: var(--muted); }
+
+
+.btn-challenge {
+  background: var(--accent);
+  color: #1c1917;
+  border: none;
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-weight: 700;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+
+.btn-challenge:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+
+/* Stanoviště & Otázky */
+.question-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+
+.timer-pill {
+  background: var(--danger);
+  color: white;
+  font-weight: 700;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+}
+
+
+.image-box img {
+  width: 100%;
+  border-radius: 12px;
+  display: block;
+  border: 1px solid var(--border);
+}
+
+
+.answer-controls {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+
+.answer-controls.single-col {
+  grid-template-columns: 1fr;
+}
+
+
+.opt-btn {
+  background: var(--bg);
+  border: 2px solid var(--border);
+  color: var(--text);
+  padding: 12px 10px;
+  border-radius: 10px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: center;
+}
+
+
+.opt-btn.selected {
+  border-color: var(--primary);
+  background: rgba(16, 185, 129, 0.2);
+}
+
+
+.big-points {
+  font-size: 2rem;
+  font-weight: 800;
+  color: var(--primary);
+  text-align: center;
+}
+
+
+.summary-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+
+.summary-list li {
+  background: var(--bg);
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 0.9rem;
+}
+
+
+/* Žebříček & Stupně vítězů */
+.leaderboard-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+
+.leaderboard-table th, .leaderboard-table td {
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+
+
+.leaderboard-table tr.me {
+  background: rgba(16, 185, 129, 0.18);
+  font-weight: 700;
+}
+
+
+.podium-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 8px;
+  text-align: center;
+}
+
+
+.podium-box {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 6px;
+}
+
+
+.podium-box.first { border-color: var(--accent); }
+
+
+/* Modály */
+.modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(2, 6, 23, 0.85);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 100;
+}
+
+
+.modal-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 20px;
+  width: 100%;
+  max-width: 400px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  text-align: center;
+}
+
+
+.inline-form {
+  display: flex;
+  gap: 8px;
+}
+
+
+.inline-form input { flex: 1; }
+.inline-form button { width: auto; }
+.qr-reader-box { width: 100%; border-radius: 10px; overflow: hidden; }
+.waiting-box { background: var(--bg); padding: 14px; border-radius: 10px; text-align: center; color: var(--accent); }
+.result-exact { font-size: 1.1rem; text-align: center; color: var(--accent); }
+.result-box { background: var(--bg); padding: 12px; border-radius: 10px; display: flex; flex-direction: column; gap: 6px; }
+
+
+.brand-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 14px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+
+.brand-game {
+  font-weight: 700;
+  color: var(--text);
+}
+
+
+.brand-creator strong {
+  color: var(--accent);
+}
+
+
+.app-footer {
+  margin-top: auto;
+  text-align: center;
+  font-size: 0.78rem;
+  color: var(--muted);
+  padding: 12px 8px 4px;
+}
+
+.hint-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.hint-box {
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid var(--accent);
+  color: #fde68a;
+  padding: 12px;
+  border-radius: 10px;
+  font-size: 0.92rem;
+  line-height: 1.4;
+}
+
+.table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+#join-code, #manual-station-code {
+  text-transform: uppercase;
+}
