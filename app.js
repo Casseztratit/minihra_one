@@ -101,8 +101,8 @@ function subscribeRoom(code, callback) {
 // 2. STAV LOKÁLNÍHO HRÁČE A ČASOVAČE
 // ==========================================
 const state = {
-  roomCode: sessionStorage.getItem("vh_roomCode") || null,
-  playerId: sessionStorage.getItem("vh_playerId") || null,
+  roomCode: localStorage.getItem("vh_roomCode") || null,
+  playerId: localStorage.getItem("vh_playerId") || null,
   room: null,
   pendingQrStation: new URLSearchParams(window.location.search).get("station")?.toUpperCase() || null,
 
@@ -227,8 +227,22 @@ $("btn-join-room").onclick = async () => {
     return;
   }
   const playersArr = Object.values(room.players || {});
+
+  // NÁVRAT DO ROZEHRANÉ HRY (při zavření anonymního okna nebo změně prohlížeče)
+  if (room.status === "playing") {
+    const existingPlayer = playersArr.find(
+      (p) => p.name.toLowerCase() === name.toLowerCase()
+    );
+    if (existingPlayer) {
+      enterSession(code, existingPlayer.id);
+      return;
+    }
+    $("landing-error").textContent = "Hra už běží a hráč s touto přezdívkou v ní není.";
+    return;
+  }
+
   if (room.status !== "waiting") {
-    $("landing-error").textContent = "Hra v této místnosti už běží nebo skončila.";
+    $("landing-error").textContent = "Hra v této místnosti už skončila.";
     return;
   }
   if (playersArr.length >= room.maxPlayers) {
@@ -267,8 +281,8 @@ $("btn-join-room").onclick = async () => {
 function enterSession(code, playerId) {
   state.roomCode = code;
   state.playerId = playerId;
-  sessionStorage.setItem("vh_roomCode", code);
-  sessionStorage.setItem("vh_playerId", playerId);
+  localStorage.setItem("vh_roomCode", code);
+  localStorage.setItem("vh_playerId", playerId);
   subscribeRoom(code, onRoomUpdate);
 }
 
@@ -296,8 +310,8 @@ function clearSession() {
     unsubscribeRoom();
     unsubscribeRoom = null;
   }
-  sessionStorage.removeItem("vh_roomCode");
-  sessionStorage.removeItem("vh_playerId");
+  localStorage.removeItem("vh_roomCode");
+  localStorage.removeItem("vh_playerId");
   state.roomCode = null;
   state.playerId = null;
   state.room = null;
