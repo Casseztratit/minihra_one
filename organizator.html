@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Minihra – Organizátor (Divák)</title>
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    /* Drobná úprava jen pro širší přehled na PC/tabletu */
+    #app { max-width: 720px; }
+    .status-pill {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      background: var(--bg);
+      border: 1px solid var(--border);
+    }
+    .status-waiting { color: var(--accent); border-color: var(--accent); }
+    .status-playing { color: var(--primary); border-color: var(--primary); }
+    .status-finished { color: var(--muted); }
+    .duel-item {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.88rem;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .duel-item strong { color: var(--accent); }
+    .room-btn {
+      text-align: left;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .small-muted { font-size: 0.8rem; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <header class="brand-header">
+      <span class="brand-game">Minihra – Organizátor</span>
+      <span class="brand-creator">Režim: <strong>Pouze čtení</strong></span>
+    </header>
+
+    <!-- 1. PŘIHLÁŠENÍ HESLEM -->
+    <section id="admin-login" class="screen active">
+      <div class="card">
+        <h2>🔒 Přístup pouze pro tvůrce</h2>
+        <p class="small-muted">Zadej heslo organizátora pro zobrazení výsledků všech her.</p>
+        <div class="form-group">
+          <label for="admin-pass-input">Heslo</label>
+          <input type="password" id="admin-pass-input" placeholder="Zadej heslo" autocomplete="off" />
+        </div>
+        <button id="btn-admin-login" class="btn btn-primary">Vstoupit</button>
+        <p id="admin-login-error" class="error-msg"></p>
+      </div>
+    </section>
+
+    <!-- 2. SEZNAM MÍSTNOSTÍ -->
+    <section id="admin-rooms" class="screen">
+      <div class="card">
+        <div class="section-header">
+          <h2>📂 Herní místnosti</h2>
+          <button id="btn-admin-logout" class="btn btn-ghost" style="width:auto;">Odhlásit</button>
+        </div>
+        <p class="small-muted">Vyber místnost, kterou chceš sledovat v reálném čase:</p>
+        <div id="rooms-list" style="display:flex; flex-direction:column; gap:8px;"></div>
+        <p id="rooms-empty" class="small-muted hidden">Zatím v databázi nejsou žádné místnosti.</p>
+      </div>
+    </section>
+
+    <!-- 3. ŽIVÝ NÁHLED MÍSTNOSTI -->
+    <section id="admin-room-view" class="screen">
+      <div class="card">
+        <div class="section-header">
+          <div>
+            <h2>Místnost: <span id="view-room-code">----</span></h2>
+            <div class="small-muted">
+              Stav: <span id="view-room-status" class="status-pill">—</span>
+              • Hráčů: <strong id="view-player-count">0</strong>
+            </div>
+          </div>
+          <button id="btn-back-rooms" class="btn btn-secondary" style="width:auto;">← Zpět</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>🏆 Živý žebříček hráčů</h3>
+        <div class="table-wrap">
+          <table class="leaderboard-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Hráč</th>
+                <th>Stav</th>
+                <th>Stanoviště</th>
+                <th>Duely</th>
+                <th>Body</th>
+              </tr>
+            </thead>
+            <tbody id="admin-leaderboard-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>⚔️ Přehled duelů</h3>
+        <div id="admin-duels-list" style="display:flex; flex-direction:column; gap:8px;"></div>
+        <p id="admin-duels-empty" class="small-muted hidden">Zatím nebyl odehrán žádný duel.</p>
+      </div>
+    </section>
+
+    <footer class="app-footer">
+      Při vytváření webové hry byla použita generativní AI.
+    </footer>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getDatabase, ref, onValue, off } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+    import { FIREBASE_CONFIG } from "./firebase-config.js";
+
+    // ZDE SI ZMĚŇ SVÉ TAJNÉ HESLO:
+    const ADMIN_PASSWORD = "Retard456";
+
+    const $ = (id) => document.getElementById(id);
+
+    if (!FIREBASE_CONFIG) {
+      $("admin-login-error").textContent = "Chybí FIREBASE_CONFIG v souboru firebase-config.js.";
+    }
+
+    const app = initializeApp(FIREBASE_CONFIG);
+    const db = getDatabase(app);
+
+    let activeRoomRef = null;
+
+    function showScreen(id) {
+      document.querySelectorAll(".screen").forEach((s) => s.classList.remove("active"));
+      $(id).classList.add("active");
+    }
+
+    function translateStatus(status) {
+      if (status === "waiting") return { text: "Čekárna", cls: "status-waiting" };
+      if (status === "playing") return { text: "Právě běží", cls: "status-playing" };
+      if (status === "finished") return { text: "Ukončeno", cls: "status-finished" };
+      return { text: status || "—", cls: "" };
+    }
+
+    function translatePlayerStatus(status) {
+      if (status === "station") return "⏳ Stanoviště";
+      if (status === "duel") return "⚔️ V duelu";
+      return "🟢 Volný";
+    }
+
+    function loadRoomsList() {
+      showScreen("admin-rooms");
+      const roomsRef = ref(db, "rooms");
+      onValue(roomsRef, (snapshot) => {
+        const data = snapshot.val() || {};
+        const codes = Object.keys(data).reverse();
+        const listEl = $("rooms-list");
+        listEl.innerHTML = "";
+
+        if (codes.length === 0) {
+          $("rooms-empty").classList.remove("hidden");
+          return;
+        }
+        $("rooms-empty").classList.add("hidden");
+
+        codes.forEach((code) => {
+          const room = data[code];
+          const playersCount = Object.keys(room.players || {}).length;
+          const st = translateStatus(room.status);
+
+          const btn = document.createElement("button");
+          btn.className = "btn btn-secondary room-btn";
+          btn.innerHTML = `
+            <div>
+              <strong>${code}</strong>
+              <span class="small-muted"> (${playersCount} hráčů)</span>
+            </div>
+            <span class="status-pill ${st.cls}">${st.text}</span>
+          `;
+          btn.onclick = () => openRoomView(code);
+          listEl.appendChild(btn);
+        });
+      });
+    }
+
+    function openRoomView(code) {
+      if (activeRoomRef) off(activeRoomRef);
+      showScreen("admin-room-view");
+      $("view-room-code").textContent = code;
+
+      activeRoomRef = ref(db, `rooms/${code}`);
+      onValue(activeRoomRef, (snapshot) => {
+        const room = snapshot.val();
+        if (!room) return;
+
+        const st = translateStatus(room.status);
+        const stEl = $("view-room-status");
+        stEl.textContent = st.text;
+        stEl.className = `status-pill ${st.cls}`;
+
+        const playersObj = room.players || {};
+        const players = Object.values(playersObj).sort((a, b) => (b.points || 0) - (a.points || 0));
+        $("view-player-count").textContent = `${players.length} / ${room.maxPlayers || players.length}`;
+
+        // Žebříček
+        const tbody = $("admin-leaderboard-body");
+        tbody.innerHTML = "";
+        players.forEach((p, idx) => {
+          const doneStations = Object.keys(p.completedStations || {}).length;
+          const doneDuels = (p.sentDuelId ? 1 : 0) + (p.receivedDuelId ? 1 : 0);
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td>${idx + 1}.</td>
+            <td><strong>${p.name}</strong>${p.id === room.founderId ? " 👑" : ""}</td>
+            <td>${translatePlayerStatus(p.status)}</td>
+            <td>${doneStations}/4 (${p.stationPoints || 0} b.)</td>
+            <td>${doneDuels}/2</td>
+            <td><strong>${p.points || 0} b.</strong></td>
+          `;
+          tbody.appendChild(tr);
+        });
+
+        // Přehled duelů
+        const duelsObj = room.duels || {};
+        const duels = Object.values(duelsObj).reverse();
+        const duelsList = $("admin-duels-list");
+        duelsList.innerHTML = "";
+
+        if (duels.length === 0) {
+          $("admin-duels-empty").classList.remove("hidden");
+          return;
+        }
+        $("admin-duels-empty").classList.add("hidden");
+
+        duels.forEach((d) => {
+          const cName = d.challengerId === "BOT" ? "Skřítek" : (playersObj[d.challengerId]?.name || "?");
+          const dName = d.defenderId === "BOT" ? "Skřítek" : (playersObj[d.defenderId]?.name || "?");
+          const div = document.createElement("div");
+          div.className = "duel-item";
+
+          let detail = `Stav: ${d.status}`;
+          if (d.status === "finished" && d.result) {
+            const cGuess = d.guesses?.[d.challengerId] ?? "—";
+            const dGuess = d.guesses?.[d.defenderId] ?? "—";
+            const winnerName = d.result.isDraw
+              ? "Remíza"
+              : (d.result.winnerId === "BOT" ? "Skřítek" : (playersObj[d.result.winnerId]?.name || "?"));
+            detail = `Správně: ${d.result.exactAnswer} | Tipy: ${cName} (${cGuess}), ${dName} (${dGuess}) | Vítěz: <strong>${winnerName}</strong>`;
+          }
+
+          div.innerHTML = `
+            <div><strong>${cName}</strong> vs. <strong>${dName}</strong> <span class="small-muted">(${d.questionId || "—"})</span></div>
+            <div class="small-muted">${detail}</div>
+          `;
+          duelsList.appendChild(div);
+        });
+      });
+    }
+
+    // Přihlášení / odhlášení
+    function tryLogin() {
+      const val = $("admin-pass-input").value;
+      if (val === ADMIN_PASSWORD) {
+        $("admin-login-error").textContent = "";
+        localStorage.setItem("mh_admin_ok", "1");
+        loadRoomsList();
+      } else {
+        $("admin-login-error").textContent = "Nesprávné heslo.";
+      }
+    }
+
+    $("btn-admin-login").onclick = tryLogin;
+    $("admin-pass-input").onkeydown = (e) => { if (e.key === "Enter") tryLogin(); };
+
+    $("btn-back-rooms").onclick = () => {
+      if (activeRoomRef) {
+        off(activeRoomRef);
+        activeRoomRef = null;
+      }
+      showScreen("admin-rooms");
+    };
+
+    $("btn-admin-logout").onclick = () => {
+      localStorage.removeItem("mh_admin_ok");
+      $("admin-pass-input").value = "";
+      showScreen("admin-login");
+    };
+
+    // Automatické přihlášení, pokud už ses v tomto prohlížeči přihlásil
+    if (localStorage.getItem("mh_admin_ok") === "1") {
+      loadRoomsList();
+    }
+  </script>
+</body>
+</html>
