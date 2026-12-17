@@ -61,14 +61,35 @@
       </div>
     </section>
 
-    <!-- 2. SEZNAM MÍSTNOSTÍ -->
+    <!-- 2. SEZNAM MÍSTNOSTÍ + FILTR PODLE DATA -->
     <section id="admin-rooms" class="screen">
       <div class="card">
         <div class="section-header">
           <h2>📂 Herní místnosti</h2>
           <button id="btn-admin-logout" class="btn btn-ghost" style="width:auto;">Odhlásit</button>
         </div>
-        <p class="small-muted">Vyber místnost, kterou chceš sledovat v reálném čase:</p>
+
+        <!-- Ruční otevření podle kódu -->
+        <div class="form-group">
+          <label for="admin-room-code-input">Otevřít konkrétní místnost podle kódu:</label>
+          <div style="display:flex; gap:8px;">
+            <input type="text" id="admin-room-code-input" placeholder="např. ZIMA24" maxlength="8" autocomplete="off" />
+            <button type="button" id="btn-open-by-code" class="btn btn-primary" style="width:auto; white-space:nowrap;">Otevřít</button>
+          </div>
+          <p id="admin-rooms-error" class="error-msg"></p>
+        </div>
+
+        <div class="divider">nebo vyber ze seznamu</div>
+
+        <!-- Filtr podle data -->
+        <div class="form-group" style="margin-bottom:8px;">
+          <label for="admin-date-filter">Filtrovat podle data spuštění:</label>
+          <div style="display:flex; gap:8px;">
+            <input type="date" id="admin-date-filter" style="flex:1;" />
+            <button type="button" id="btn-clear-date-filter" class="btn btn-secondary" style="width:auto; white-space:nowrap;">Vše</button>
+          </div>
+        </div>
+
         <div id="rooms-list" style="display:flex; flex-direction:column; gap:8px;"></div>
         <p id="rooms-empty" class="small-muted hidden">Zatím v databázi nejsou žádné místnosti.</p>
       </div>
@@ -126,7 +147,7 @@
     import { FIREBASE_CONFIG } from "./firebase-config.js";
 
     // ZDE SI ZMĚŇ SVÉ TAJNÉ HESLO:
-    const ADMIN_PASSWORD = "Retard456";
+    const ADMIN_PASSWORD = "TAJNEHESLO123";
 
     const $ = (id) => document.getElementById(id);
 
@@ -138,6 +159,7 @@
     const db = getDatabase(app);
 
     let activeRoomRef = null;
+    let cachedRoomsData = {};
 
     function showScreen(id) {
       document.querySelectorAll(".screen").forEach((s) => s.classList.remove("active"));
@@ -157,39 +179,101 @@
       return "🟢 Volný";
     }
 
+    // Převede časové razítko (ms) na formát "YYYY-MM-DD" pro filtr
+    function toDateKey(timestamp) {
+      if (!timestamp) return null;
+      const d = new Date(timestamp);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
+    }
+
+    // Převede časové razítko (ms) na čitelný český formát
+    function formatDateTime(timestamp) {
+      if (!timestamp) return "Zatím nezačala";
+      return new Date(timestamp).toLocaleString("cs-CZ", {
+        day: "numeric",
+        month: "numeric",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit"
+      });
+    }
+
+    function renderFilteredRooms() {
+      const selectedDate = $("admin-date-filter").value; // "" nebo "YYYY-MM-DD"
+      const listEl = $("rooms-list");
+      listEl.innerHTML = "";
+
+      // Řazení od nejnovější hry po nejstarší
+      const entries = Object.entries(cachedRoomsData)
+        .map(([code, room]) => ({
+          code,
+          room,
+          ts: room.startedAt || room.createdAt || 0
+        }))
+        .sort((a, b) => b.ts - a.ts);
+
+      const filtered = selectedDate
+        ? entries.filter((item) => toDateKey(item.ts) === selectedDate)
+        : entries;
+
+      if (filtered.length === 0) {
+        $("rooms-empty").textContent = selectedDate
+          ? "Pro vybrané datum nebyly nalezeny žádné hry."
+          : "Zatím v databázi nejsou žádné místnosti.";
+        $("rooms-empty").classList.remove("hidden");
+        return;
+      }
+      $("rooms-empty").classList.add("hidden");
+
+      filtered.forEach(({ code, room, ts }) => {
+        const playersCount = Object.keys(room.players || {}).length;
+        const st = translateStatus(room.status);
+
+        const btn = document.createElement("button");
+        btn.className = "btn btn-secondary room-btn";
+        btn.innerHTML = `
+          <div>
+            <strong>${code}</strong>
+            <span class="small-muted"> (${playersCount} hráčů)</span>
+            <div class="small-muted" style="margin-top:2px;">📅 ${formatDateTime(ts)}</div>
+          </div>
+          <span class="status-pill ${st.cls}">${st.text}</span>
+        `;
+        btn.onclick = () => openRoomView(code);
+        listEl.appendChild(btn);
+      });
+    }
+
     function loadRoomsList() {
       showScreen("admin-rooms");
+      $("admin-rooms-error").textContent = "";
+
       const roomsRef = ref(db, "rooms");
-      onValue(roomsRef, (snapshot) => {
-        const data = snapshot.val() || {};
-        const codes = Object.keys(data).reverse();
-        const listEl = $("rooms-list");
-        listEl.innerHTML = "";
-
-        if (codes.length === 0) {
+      onValue(
+        roomsRef,
+        (snapshot) => {
+          cachedRoomsData = snapshot.val() || {};
+          renderFilteredRooms();
+        },
+        (error) => {
+          console.warn("Nelze načíst seznam místností:", error);
+          $("rooms-empty").textContent = "Seznam je nedostupný (zkontroluj pravidla Firebase nebo zadej kód výše).";
           $("rooms-empty").classList.remove("hidden");
-          return;
         }
-        $("rooms-empty").classList.add("hidden");
+      );
+    }
 
-        codes.forEach((code) => {
-          const room = data[code];
-          const playersCount = Object.keys(room.players || {}).length;
-          const st = translateStatus(room.status);
-
-          const btn = document.createElement("button");
-          btn.className = "btn btn-secondary room-btn";
-          btn.innerHTML = `
-            <div>
-              <strong>${code}</strong>
-              <span class="small-muted"> (${playersCount} hráčů)</span>
-            </div>
-            <span class="status-pill ${st.cls}">${st.text}</span>
-          `;
-          btn.onclick = () => openRoomView(code);
-          listEl.appendChild(btn);
-        });
-      });
+    function openByManualCode() {
+      const code = $("admin-room-code-input").value.trim().toUpperCase();
+      if (!code) {
+        $("admin-rooms-error").textContent = "Zadej kód místnosti.";
+        return;
+      }
+      $("admin-rooms-error").textContent = "";
+      openRoomView(code);
     }
 
     function openRoomView(code) {
@@ -251,7 +335,7 @@
           if (d.status === "finished" && d.result) {
             const cGuess = d.guesses?.[d.challengerId] ?? "—";
             const dGuess = d.guesses?.[d.defenderId] ?? "—";
-            const winnerName = d.result.isDraw
+            const winnerName = d.result.isTie
               ? "Remíza"
               : (d.result.winnerId === "BOT" ? "Skřítek" : (playersObj[d.result.winnerId]?.name || "?"));
             detail = `Správně: ${d.result.exactAnswer} | Tipy: ${cName} (${cGuess}), ${dName} (${dGuess}) | Vítěz: <strong>${winnerName}</strong>`;
@@ -266,7 +350,7 @@
       });
     }
 
-    // Přihlášení / odhlášení
+    // Události a tlačítka
     function tryLogin() {
       const val = $("admin-pass-input").value;
       if (val === ADMIN_PASSWORD) {
@@ -280,6 +364,15 @@
 
     $("btn-admin-login").onclick = tryLogin;
     $("admin-pass-input").onkeydown = (e) => { if (e.key === "Enter") tryLogin(); };
+
+    $("btn-open-by-code").onclick = openByManualCode;
+    $("admin-room-code-input").onkeydown = (e) => { if (e.key === "Enter") openByManualCode(); };
+
+    $("admin-date-filter").onchange = renderFilteredRooms;
+    $("btn-clear-date-filter").onclick = () => {
+      $("admin-date-filter").value = "";
+      renderFilteredRooms();
+    };
 
     $("btn-back-rooms").onclick = () => {
       if (activeRoomRef) {
